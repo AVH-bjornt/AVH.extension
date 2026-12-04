@@ -1043,6 +1043,8 @@ AVH.extension/
   lib/avh_renumber/
     model.py    running numbers, order and what changes, no Revit
     window.py   the Renumber window, WPF
+  lib/avh_roomphase/
+    model.py    which rooms can move, labels and areas, no Revit
   lib/avh_typenames/
     model.py    name patterns, clashes within a family, no Revit
     window.py   the Rename Types window, WPF
@@ -1072,6 +1074,7 @@ AVH.extension/
       Place at Coordinate.pushbutton/
       Point Cloud to Toposolid.pushbutton/
       Remove Level.pushbutton/
+      Rooms to Phase.pushbutton/
     Check.panel/
       Clash Detector.pushbutton/
       Diagnose Invisibility.pushbutton/
@@ -1191,6 +1194,7 @@ python test_clash_model.py
 python test_clash_detector_harness.py
 python test_openings_model.py
 python test_pipe_openings_harness.py
+python test_rooms_to_phase_harness.py
 ```
 
 `test_edge_cases.py` and `test_script_harness.py` need **openpyxl**
@@ -2895,6 +2899,80 @@ reading it back through `SYMBOL_NAME_PARAM`, `WhereElementIsElementType`
 for the family list, `FamilyName` and `Family.IsInPlace`, the uniqueness
 key for system families, whether Revit compares type names ignoring
 case, and the window's ListBox and insert at the cursor.
+
+## Rooms to Phase (2.60.0)
+
+A room's phase is read only (`ROOM_PHASE`), in the palette and the API,
+so a room is never moved between phases: it is replaced, which is what a
+person does with copy, paste into a view of the other phase, delete.
+
+### Why not the Remove Level trick
+
+Remove Level moves a room to another level by unplacing it and placing
+the *same* element again, which keeps its id. That cannot change a phase:
+an unplaced room keeps its phase, and `NewRoom(room, circuit)` is
+documented to want the room and the circuit in the same phase. So a new
+room is made with `NewRoom(Phase)` and placed with `NewRoom(room,
+circuit)`, the circuit taken from `get_PlanTopology(level, phase)`.
+
+### Finding the spot
+
+Free circuits (no room located) are tried nearest first by
+`GetPointInside()`, and one is kept only if `IsPointInRoom` says the
+placed room holds the old room's location point, tested 1 ft above its
+base. Nearest alone is not enough: with the old spot taken by a room
+already in the target phase, the nearest free circuit is somewhere else,
+and moving the room's point back onto the spot would put two rooms in
+one region. The kept room is then moved onto the old point exactly.
+
+### Values
+
+Every writable parameter of the old room is written to the new one
+through `get_Parameter(Definition)`, which finds built in, shared and
+project parameters alike, and read back. A text parameter with no value
+is written empty, so a new room does not keep Revit's default Name
+"Room". A parameter named like the Element ID stamp
+(`avh_schedules.stamp`) gets the new room's id, so the Import Schedule
+round trip still finds it. A refusal, a missing parameter or a different
+value read back and that room stays as it was.
+
+### Writing
+
+One transaction, each room in a `SubTransaction`: a room that fails is
+rolled back alone and the rest move. The dry run is the same code with
+the transaction rolled back at the end, so it reports what Revit
+accepted, not what was expected. Only rooms that passed it are moved; one
+that passes and then fails is told in a dialog as well as the table.
+Warnings at commit (a number already used in the target phase) are listed,
+an error rolls everything back. Same guard as Renumber.
+
+Left out: rooms already in the target phase, unplaced rooms (no spot),
+rooms in a group (deleting one edits the group) or a design option (a new
+room would land in the main model), and rooms checked out by others.
+
+### What the mutations proved
+
+`test_rooms_to_phase_harness.py` runs the real script on a fake Revit
+whose rooms have a fixed phase, whose plan topology is per level and
+phase, whose areas come from the region a room stands in, and whose
+transactions and sub-transactions roll back. Seventeen mutations, each
+caught: commit status ignored, the dry run kept, no sub-transaction roll
+back (caught only by a room refused after the dry run passed it), the
+point test skipped, values not carried, read back skipped, a `Set`
+refusal ignored, empty text not carried, the stamp copied rather than
+renewed, the old room kept, not set on its own point, the guard not
+attached, warnings not deleted, the owner and group checks removed, not
+asked, the selection ignored.
+
+### Unverified
+
+Not yet run in Revit. Tested against a fake only: `NewRoom(Phase)`,
+`get_PlanTopology(level, phase)`, `NewRoom(room, circuit)` with a room
+from `NewRoom(Phase)`, `PlanCircuit.GetPointInside` and `IsRoomLocated`,
+`Room.IsPointInRoom` at 1 ft above the base, `get_Parameter(Definition)`
+across two rooms, `SubTransaction` inside a guarded transaction,
+`RoomTag.Room` for the tag count, and whether a value such as the upper
+limit can be written before the room's height is checked at commit.
 
 ## Update AVH: measured, not trusted
 
