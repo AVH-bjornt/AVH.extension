@@ -9,7 +9,7 @@ library plus the Revit API, on pyRevit's IronPython engine. The one
 thing bundled is three.js, a JavaScript file the Clash Detector's viewer
 draws with (see `THIRD_PARTY.md`).
 
-**Version 2.60.0.** The authoritative number is `__version__` in
+**Version 2.61.0.** The authoritative number is `__version__` in
 `lib/avh_schedules/__init__.py`; this line is a copy and can drift.
 
 A dot after a button's name (as in pyRevit's own **Match ●**) means
@@ -247,6 +247,24 @@ reference planes, with text parameters `AVH_Easting`, `AVH_Northing`,
 `AVH_Elevation` and `AVH_Point_Name`. A parameter the family does not
 have is reported rather than fatal, so a renamed one shows up in the
 output instead of stopping the run.
+
+**Import Coordinates.** The same marker at every point in a file. Pick
+a `.csv` or `.txt` of survey points in shared coordinates: semicolon,
+tab, comma or space separated, decimal comma or point, Windows-1252 or
+UTF-8, so a CSV saved from Excel on an Icelandic Windows reads as it is.
+A header that names its columns (`Nafn`, `Norður`, `Austur`, `Hæð`, or
+`Name`, `N`/`Northing`, `E`/`Easting`, `Z`/`H`/`Elevation`) is used as
+it stands. A header of X and Y, or no header, asks which column is which,
+north first, since that is the pair that gets transposed. A file with no
+elevation column asks for one elevation for every point.
+
+Every point is listed in the output window, with rows that could not be
+read named by line, and a dialog shows the column mapping and the first
+point before anything is placed, with **Choose columns** to change the
+mapping. Each marker gets the file's own text in its parameters and is
+read back afterwards: one marker more than a millimetre out rolls back
+the whole import. A point that already has a marker within a millimetre
+is skipped, so the same file can be imported again after it grows.
 
 **Pipe Openings.** Select walls, floors or roofs and click. A window
 asks for the shape, rectangular or circular, and how much larger than
@@ -751,7 +769,8 @@ GitHub, run `Install_AVH_Extensions.bat` once.
 | 2.57.0 | Batch Sheets shift-click: a sheet for each selected (or ticked) view, the view placed in the middle of the title block | Ran in Revit 2025 |
 | 2.58.0 | Batch Sheets shift-click: the new views can be aligned to a view on another sheet by the top left of the crop region, as Align Views does; that crop corner code now lives in `lib/avh_viewports/corners.py`, shared by both | Ran in Revit 2025 |
 | 2.59.0 | Shift-click buttons show pyRevit's dot: Isolate Warnings, Clash Detector, Split Wall Layers, Batch Sheets and Hide Across Views each get the same `config.py`, which runs the button's `script.py`; `test_shift_click_dots.py` keeps the dots and the shift handling in step | Seen in Revit 2025 after a restart (a Reload does not redraw stacked buttons' names) |
-| 2.60.0 | Model panel: Rooms to Phase, selected rooms (or rooms ticked from one phase) replaced by new rooms in another phase at the same spot, with number, name and every editable value carried across; dry run first, a room with no walls round it in the target phase or a room already there stays as it was | Not yet run in Revit; current |
+| 2.60.0 | Model panel: Rooms to Phase, selected rooms (or rooms ticked from one phase) replaced by new rooms in another phase at the same spot, with number, name and every editable value carried across; dry run first, a room with no walls round it in the target phase or a room already there stays as it was | Not yet run in Revit |
+| 2.61.0 | Model panel: Import Coordinates, an `AVH_Coordinate_Marker` at every point in a .csv or .txt of survey coordinates, hosted on the level below each; Icelandic or English headers read, X/Y and headerless files ask which column is which; every marker read back and the whole import rolled back on a millimetre's disagreement; points already marked skipped | Not yet run in Revit; current |
 
 ## Licence
 

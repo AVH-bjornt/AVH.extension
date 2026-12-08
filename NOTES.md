@@ -1072,6 +1072,7 @@ AVH.extension/
         Zoom To Selection.pushbutton/
     Model.panel/
       Place at Coordinate.pushbutton/
+      Import Coordinates.pushbutton/
       Point Cloud to Toposolid.pushbutton/
       Remove Level.pushbutton/
       Rooms to Phase.pushbutton/
@@ -2973,6 +2974,82 @@ from `NewRoom(Phase)`, `PlanCircuit.GetPointInside` and `IsRoomLocated`,
 across two rooms, `SubTransaction` inside a guarded transaction,
 `RoomTag.Room` for the tag count, and whether a value such as the upper
 limit can be written before the room's height is checked at commit.
+
+## Import Coordinates (2.61.0)
+
+Place at Coordinate for a file of points. The marker, its parameters,
+the derived frame, the regeneration before reading a position, the move
+back after a snap and the readback against `GetProjectPosition` are all
+the same. The Revit helpers are **repeated in the new script, not moved
+to `lib`**: Place at Coordinate has been run in Revit and the extraction
+would change it for no gain to it. If a third coordinate tool turns up,
+that is when to move them.
+
+### The file
+
+`lib/avh_coords/csvpoints.py`, no Revit. Decoded by byte order mark,
+else UTF-8, else Windows-1252. `compat.read_text` is not used because it
+tries UTF-16 blind, and any even length file decodes as UTF-16 without
+an error.
+
+The delimiter is the first of `;`, tab, `,` that splits most lines into
+the same two or more columns, else whitespace. Semicolon first because a
+decimal comma locale uses it so that commas can be decimals. A comma is
+refused when its cells hold digit, space, digit: that is a space
+separated file with decimal commas being cut at its decimals.
+
+The first row is a header when fewer than two of its cells are numbers.
+
+### Which column is north
+
+A header is believed only when it names the role outright: `N`,
+`Northing`, `Norður`, `E`, `Easting`, `Austur`, `Z`, `H`, `Hæð`, `Kóti`
+and so on, folded for case, brackets and Icelandic letters. **X and Y
+are not in the list**: surveyors and programmers disagree on which is
+north, and a transposed file lands everywhere plausible and wrong. A
+role two columns claim is not guessed either. Without north and east
+both settled, the user picks every column, north first, each option
+showing its header and first value. The dialog before placing always
+shows the mapping and offers **Choose columns**.
+
+### All or nothing
+
+A conversion that is wrong is wrong for every point, so one marker out
+by more than a millimetre rolls back the whole import with that point's
+diagnosis in the output window, rather than keeping the rest. The new
+instances are regenerated once for all of them, and once more only if
+any had to be moved back.
+
+### Already marked
+
+Markers of the family already in the model are read once and their
+shared positions compared with the file's, bucketed by whole metre so
+hundreds against hundreds is not a cross product. Within a millimetre on
+all three axes is already marked, skipped and listed. Names are not
+compared: a point is where it is.
+
+### What the mutations proved
+
+`test_import_coordinates_harness.py` (94 checks) runs the real script on
+the Place at Coordinate fake, a rotated ISN93 sized frame and instances
+that answer (0, 0, 0) until regenerated, with real files on disk in
+Windows-1252. Fourteen mutations, each caught: no regeneration before
+reading, no regeneration after a move, the readback check skipped,
+existing markers ignored, an off-by-one column pick, the name written
+when there is none, a partial header guess used, comma tried before
+semicolon, the digit-space-digit guard dropped, a doubly claimed role
+guessed, the header rule loosened, UTF-16 as the fallback, the bucket
+key broken, Y taken for north.
+
+### Unverified
+
+Not yet run in Revit. Beyond what Place at Coordinate already uses:
+`FilteredElementCollector.OfClass(FamilyInstance)` and
+`FamilyInstance.Symbol.Family.Name` for the markers already placed,
+reading `Location.Point` of an existing marker, one `Regenerate` for
+many new instances, `forms.pick_file(files_filter=..., title=...)` and
+`forms.SelectFromList.show` with `multiselect=False` handing back a
+string. Speed on a file of thousands of points is unmeasured.
 
 ## Update AVH: measured, not trusted
 
