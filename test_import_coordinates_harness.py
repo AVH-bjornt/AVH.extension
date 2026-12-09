@@ -226,10 +226,23 @@ class FakeTransformUtils(object):
         raise Exception("no such element")
 
 
+class FakeReference(object):
+    """An IronPython out parameter: the implementation sets .Value."""
+
+    def __init__(self):
+        self.Value = None
+
+
+class FakeLoadOptionsBase(object):
+    """Stands in for DB.IFamilyLoadOptions, the interface the script's
+    load options derive from."""
+
+
 class FakeDocument(object):
     def __init__(self, symbols=None, levels=None, degenerate=False,
                  load_succeeds=True, place_offset=None, missing_params=(),
-                 commit_status="Committed", move_raises=False):
+                 commit_status="Committed", move_raises=False,
+                 reload_raises=False):
         self.ActiveProjectLocation = FakeProjectLocation(degenerate)
         self.symbols = [FakeSymbol()] if symbols is None else list(symbols)
         self.levels = default_levels() if levels is None else list(levels)
@@ -241,6 +254,10 @@ class FakeDocument(object):
         self.missing_params = set(missing_params)
         self.commit_status = commit_status
         self.move_raises = move_raises
+        self.reload_raises = reload_raises
+        self.reload_calls = []
+        self.reload_overwrite = None
+        self.reload_in_transaction = None
         self.regenerations = 0
         self.moves = []
         FakeTransformUtils.doc = self
@@ -250,7 +267,19 @@ class FakeDocument(object):
         for instance in self.instances:
             instance.regenerated = True
 
-    def LoadFamily(self, path):
+    def LoadFamily(self, path, options=None):
+        """One argument loads a missing family. With load options it is
+        a reload over the copy in the model, answered as IronPython
+        answers an out parameter, (loaded, family)."""
+        if options is not None:
+            self.reload_calls.append(path)
+            self.reload_in_transaction = "start" in FakeTransaction.log
+            if self.reload_raises:
+                raise Exception("the family is owned by another user")
+            ref = FakeReference()
+            options.OnFamilyFound(True, ref)
+            self.reload_overwrite = ref.Value
+            return (True, None)
         self.load_calls.append(path)
         if not self.load_succeeds:
             return False
@@ -383,6 +412,8 @@ def run_script(doc, recorder):
         Structure=Namespace(
             StructuralType=Namespace(NonStructural="NonStructural")),
         ElementTransformUtils=FakeTransformUtils,
+        IFamilyLoadOptions=FakeLoadOptionsBase,
+        FamilySource=Namespace(Family="Family"),
     )
     pyrevit = types.ModuleType("pyrevit")
     pyrevit.revit = Namespace(doc=doc, uidoc=None)
@@ -849,6 +880,37 @@ check("a missing parameter: placed, and reported once with a count",
 
 
 # --------------------------------------------------------------------------
+
+# --------------------------------------------------------------------------
+# 6. A marker family already in the model is reloaded from the extension
+# --------------------------------------------------------------------------
+
+doc = FakeDocument()
+recorder = run_script(doc, Recorder(path))
+check("reload: a family already in the model is reloaded once per import",
+      len(doc.reload_calls) == 1, str(doc.reload_calls))
+check("reload: inside the transaction",
+      doc.reload_in_transaction is True)
+check("reload: the extension's type values win",
+      doc.reload_overwrite is True)
+check("reload: all three still placed", len(doc.instances) == 3)
+
+doc = FakeDocument(symbols=[], load_succeeds=True)
+run_script(doc, Recorder(path))
+check("reload: a family just loaded is not reloaded as well",
+      not doc.reload_calls and len(doc.load_calls) == 1)
+
+doc = FakeDocument(reload_raises=True)
+recorder = run_script(doc, Recorder(path))
+check("reload refused: placed with the model's copy, and said so",
+      len(doc.instances) == 3 and u"could not be updated" in
+      recorder.text(), recorder.text())
+
+doc = FakeDocument()
+run_script(doc, Recorder(path, confirms=["cancel"]))
+check("reload: nothing reloaded when the import is cancelled",
+      not doc.reload_calls)
+
 
 shutil.rmtree(TMP, ignore_errors=True)
 

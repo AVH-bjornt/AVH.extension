@@ -42,6 +42,10 @@ Not yet run in Revit: `ProjectLocation.GetProjectPosition`,
 and whether the offset parameter needs setting after a placement that
 already carried a Z.
 
+Since 2.62.0 a marker family already in the model is reloaded from the
+extension on every run (`avh_coords.family`). Not yet run in Revit:
+`LoadFamily` with an `IFamilyLoadOptions` written in IronPython.
+
 **The family does not exist yet.** It has to be authored in Revit and
 saved to `assets/AVH_Coordinate_Marker.rfa`. Until it is, the button
 explains what is missing and stops.
@@ -69,7 +73,7 @@ if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
 
 from pyrevit import revit, DB, forms, script      # noqa: E402
-from avh_coords import model                      # noqa: E402
+from avh_coords import model, family             # noqa: E402
 from avh_schedules.compat import to_text          # noqa: E402
 
 output = script.get_output()
@@ -412,6 +416,13 @@ def run():
     transaction.Start()
     try:
         symbol = find_symbol(doc)
+        if symbol is not None:
+            # Already in the model: bring it up to the extension's copy,
+            # so a changed marker family reaches models placed before it.
+            note = family.reload_family(doc, DB, asset_path())
+            if note:
+                notes.append(note)
+            symbol = find_symbol(doc)
         if symbol is None:
             if not load_marker_family(doc):
                 transaction.RollBack()

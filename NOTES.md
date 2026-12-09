@@ -3051,6 +3051,35 @@ many new instances, `forms.pick_file(files_filter=..., title=...)` and
 `forms.SelectFromList.show` with `multiselect=False` handing back a
 string. Speed on a file of thousands of points is unmeasured.
 
+## The marker family reload (2.62.0)
+
+Both coordinate buttons loaded `AVH_Coordinate_Marker` only when a model
+lacked it, so a model kept the version it got first. Making the marker
+scale with the view (a nested Generic Annotation, keeping its paper size)
+changed the family, and nothing would have carried that into models
+already marked.
+
+`lib/avh_coords/family.py` now reloads the family on every run that finds
+it already in the model, inside the run's transaction, with an
+`IFamilyLoadOptions` that answers yes and overwrites type values: the
+asset is authoritative. **Every run, not only when newer**, because a
+loaded family records neither its source file nor a date, and opening it
+with `EditFamily` to compare costs more than the reload. What
+`LoadFamily` returns is ignored, since a False may only mean the file is
+the family already loaded; only an exception is a refusal, and a refusal
+is a note, not a stop. `DB` is passed in so the module runs against the
+harnesses' fakes.
+
+Six mutations, each caught across the two harnesses: type values not
+overwritten, a refusal not caught, either button not reloading, either
+button dropping the refusal note.
+
+Unverified: `LoadFamily(path, options)` on IronPython returning
+`(bool, Family)`, the IronPython subclass of `IFamilyLoadOptions` with
+its out parameters set through `.Value`, whether Revit treats an
+unchanged family as a no-op, and a nested annotation reaching existing
+instances through the reload.
+
 ## Update AVH: measured, not trusted
 
 The button reuses pyRevit's own updater (`updater.update_repo`, which is

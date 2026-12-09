@@ -9,7 +9,7 @@ library plus the Revit API, on pyRevit's IronPython engine. The one
 thing bundled is three.js, a JavaScript file the Clash Detector's viewer
 draws with (see `THIRD_PARTY.md`).
 
-**Version 2.61.0.** The authoritative number is `__version__` in
+**Version 2.62.0.** The authoritative number is `__version__` in
 `lib/avh_schedules/__init__.py`; this line is a copy and can drift.
 
 A dot after a button's name (as in pyRevit's own **Match ●**) means
@@ -247,6 +247,13 @@ reference planes, with text parameters `AVH_Easting`, `AVH_Northing`,
 `AVH_Elevation` and `AVH_Point_Name`. A parameter the family does not
 have is reported rather than fatal, so a renamed one shows up in the
 output instead of stopping the run.
+
+A model that already has the marker gets it reloaded from the extension
+on every run, so a changed family in `assets/` reaches models that got an
+older one. The extension's type values win; the marker's own values are
+instance parameters and stay as they are. If the reload is refused, as
+when another user owns the family in a workshared model, the run carries
+on with the model's copy and says so.
 
 **Import Coordinates.** The same marker at every point in a file. Pick
 a `.csv` or `.txt` of survey points in shared coordinates: semicolon,
@@ -771,7 +778,8 @@ GitHub, run `Install_AVH_Extensions.bat` once.
 | 2.59.0 | Shift-click buttons show pyRevit's dot: Isolate Warnings, Clash Detector, Split Wall Layers, Batch Sheets and Hide Across Views each get the same `config.py`, which runs the button's `script.py`; `test_shift_click_dots.py` keeps the dots and the shift handling in step | Seen in Revit 2025 after a restart (a Reload does not redraw stacked buttons' names) |
 | 2.60.0 | Model panel: Rooms to Phase, selected rooms (or rooms ticked from one phase) replaced by new rooms in another phase at the same spot, with number, name and every editable value carried across; dry run first, a room with no walls round it in the target phase or a room already there stays as it was | Not yet run in Revit |
 | 2.61.0 | Model panel: Import Coordinates, an `AVH_Coordinate_Marker` at every point in a .csv or .txt of survey coordinates, hosted on the level below each; Icelandic or English headers read, X/Y and headerless files ask which column is which; every marker read back and the whole import rolled back on a millimetre's disagreement; points already marked skipped | Not yet run in Revit |
-| 2.61.1 | Diagnose Invisibility: an element in a later phase than the view, or demolished in an earlier one, is reported as such instead of raising "status is invalid for presentation query" and falling through to no specific cause | Not yet run in Revit; current |
+| 2.61.1 | Diagnose Invisibility: an element in a later phase than the view, or demolished in an earlier one, is reported as such instead of raising "status is invalid for presentation query" and falling through to no specific cause | Not yet run in Revit |
+| 2.62.0 | Place at Coordinate and Import Coordinates reload `AVH_Coordinate_Marker` from the extension when the model already has it, so a changed marker family reaches models that got an older one; a refused reload (family owned by another user) is reported and the model's copy used | Not yet run in Revit; current |
 
 ## Licence
 

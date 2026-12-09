@@ -35,7 +35,10 @@ is new.
 Revit calls not in Place at Coordinate, so never yet run: the
 `FamilyInstance` collector and `FamilyInstance.Symbol` used to find the
 markers already placed, `Regenerate` once for many new instances rather
-than one, and `forms.pick_file` with a `files_filter`.
+than one, and `forms.pick_file` with a `files_filter`. Since 2.62.0 a
+marker family already in the model is reloaded from the extension on
+every run (`avh_coords.family`), through `LoadFamily` with an
+`IFamilyLoadOptions` written in IronPython, also not yet run in Revit.
 """
 
 __title__ = "Import\nCoordinates"
@@ -58,7 +61,7 @@ if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
 
 from pyrevit import revit, DB, forms, script      # noqa: E402
-from avh_coords import model, csvpoints           # noqa: E402
+from avh_coords import model, csvpoints, family   # noqa: E402
 from avh_schedules.compat import to_text          # noqa: E402
 
 output = script.get_output()
@@ -373,6 +376,13 @@ def place_all(doc, frame, plans):
     caller rolls back."""
     notes = []
     symbol = find_symbol(doc)
+    if symbol is not None:
+        # Already in the model: bring it up to the extension's copy, so a
+        # changed marker family reaches models placed before it.
+        note = family.reload_family(doc, DB, asset_path())
+        if note:
+            notes.append(note)
+        symbol = find_symbol(doc)
     if symbol is None:
         if not load_marker_family(doc):
             return (u"The marker family is missing.\n\nIt has to be made "

@@ -266,12 +266,25 @@ class FakeTransformUtils(object):
         raise Exception("no such element")
 
 
+class FakeReference(object):
+    """An IronPython out parameter: the implementation sets .Value."""
+
+    def __init__(self):
+        self.Value = None
+
+
+class FakeLoadOptionsBase(object):
+    """Stands in for DB.IFamilyLoadOptions, the interface the script's
+    load options derive from."""
+
+
 class FakeDocument(object):
     def __init__(self, symbols=(), levels=(), degenerate=False,
                  location_raises=False, load_succeeds=True,
                  place_offset=None, place_raises=False,
                  missing_params=(), no_location=False,
-                 commit_status="Committed", move_raises=False):
+                 commit_status="Committed", move_raises=False,
+                 reload_raises=False):
         self.ActiveProjectLocation = FakeProjectLocation(
             degenerate=degenerate, raises=location_raises)
         self.symbols = list(symbols)
@@ -286,6 +299,10 @@ class FakeDocument(object):
         self.no_location = no_location
         self.commit_status = commit_status
         self.move_raises = move_raises
+        self.reload_raises = reload_raises
+        self.reload_calls = []
+        self.reload_overwrite = None
+        self.reload_in_transaction = None
         self.regenerations = 0
         self.moves = []
         FakeTransformUtils.doc = self
@@ -295,7 +312,19 @@ class FakeDocument(object):
         for instance in self.instances:
             instance.regenerated = True
 
-    def LoadFamily(self, path):
+    def LoadFamily(self, path, options=None):
+        """One argument loads a missing family. With load options it is
+        a reload over the copy in the model, answered as IronPython
+        answers an out parameter, (loaded, family)."""
+        if options is not None:
+            self.reload_calls.append(path)
+            self.reload_in_transaction = "start" in FakeTransaction.log
+            if self.reload_raises:
+                raise Exception("the family is owned by another user")
+            ref = FakeReference()
+            options.OnFamilyFound(True, ref)
+            self.reload_overwrite = ref.Value
+            return (True, None)
         self.load_calls.append(path)
         if not self.load_succeeds:
             return False
@@ -398,6 +427,8 @@ def run_script(doc, answers=(), confirm=True):
         Structure=Namespace(
             StructuralType=Namespace(NonStructural="NonStructural")),
         ElementTransformUtils=FakeTransformUtils,
+        IFamilyLoadOptions=FakeLoadOptionsBase,
+        FamilySource=Namespace(Family="Family"),
     )
 
     pyrevit = types.ModuleType("pyrevit")
@@ -777,6 +808,38 @@ landed = placed_shared(doc)
 check("below every level: and it landed where asked",
       landed is not None and all(close(landed[i], deep[i], 1e-3)
                                  for i in range(3)))
+
+
+# --------------------------------------------------------------------------
+# 6. A marker family already in the model is reloaded from the extension
+# --------------------------------------------------------------------------
+
+doc = FakeDocument(symbols=[marker()], levels=levels())
+recorder = run_script(doc, answers=ANSWERS)
+check("reload: a family already in the model is reloaded once",
+      len(doc.reload_calls) == 1, str(doc.reload_calls))
+check("reload: from the extension's asset",
+      doc.reload_calls and
+      doc.reload_calls[0].endswith("AVH_Coordinate_Marker.rfa"))
+check("reload: inside the transaction, so a roll back takes it too",
+      doc.reload_in_transaction is True)
+check("reload: the extension's type values win",
+      doc.reload_overwrite is True, repr(doc.reload_overwrite))
+check("reload: and the marker is still placed, nothing said about it",
+      len(doc.instances) == 1 and u"updated" not in recorder.text())
+
+doc = FakeDocument(symbols=[], levels=levels(), load_succeeds=True)
+recorder = run_script(doc, answers=ANSWERS)
+check("reload: a family just loaded is not reloaded as well",
+      not doc.reload_calls and len(doc.load_calls) == 1)
+
+doc = FakeDocument(symbols=[marker()], levels=levels(), reload_raises=True)
+recorder = run_script(doc, answers=ANSWERS)
+check("reload refused: the model's copy still places the marker",
+      len(doc.instances) == 1, recorder.text())
+check("reload refused: and the report says why",
+      u"could not be updated" in recorder.text() and
+      u"owned by another user" in recorder.text(), recorder.text())
 
 
 # --------------------------------------------------------------------------
