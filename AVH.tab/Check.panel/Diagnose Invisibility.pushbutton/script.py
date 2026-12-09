@@ -250,6 +250,37 @@ def _subcategory_ids_for_category(category):
 # ---------------------------------------------------------------------------
 
 
+def _out_of_phase_reason(phase_status):
+    """(reason, short code) when the element is not in the view's phase.
+
+    GetPhaseStatus answers Future for an element created in a later phase
+    than the view's, and Past for one demolished in an earlier phase. No
+    phase filter shows either, and PhaseFilter.GetPhaseStatusPresentation
+    raises "status is invalid for presentation query" when asked about
+    them, which is how this tool used to fail on exactly these elements.
+    Returns None for every other status.
+    """
+    statuses = DB.ElementOnPhaseStatus
+    if phase_status == getattr(statuses, "Future", object()):
+        return (
+            _t(
+                "reason_phase_future",
+                "Element is created in a later phase than this view's phase",
+            ),
+            "Phase Future",
+        )
+    if phase_status == getattr(statuses, "Past", object()):
+        return (
+            _t(
+                "reason_phase_past",
+                "Element was demolished in an earlier phase than this view's"
+                " phase",
+            ),
+            "Phase Past",
+        )
+    return None
+
+
 def diagnose_invisibility(element, view, visible_ids=None):
     """
     Return a list of human-readable strings explaining why *element* is not
@@ -375,7 +406,11 @@ def diagnose_invisibility(element, view, visible_ids=None):
             phase_status = element.GetPhaseStatus(view_phase_id)
             # ElementOnPhaseStatus.None means the element has no phase data
             # and is not subject to phase filtering.
-            if phase_status != getattr(DB.ElementOnPhaseStatus, "None"):
+            out_of_phase = _out_of_phase_reason(phase_status)
+            if out_of_phase:
+                reasons.append(out_of_phase[0])
+                reasons_short.append(out_of_phase[1])
+            elif phase_status != getattr(DB.ElementOnPhaseStatus, "None"):
                 pf_param = view.get_Parameter(DB.BuiltInParameter.VIEW_PHASE_FILTER)
                 pf_id = (
                     pf_param.AsElementId()

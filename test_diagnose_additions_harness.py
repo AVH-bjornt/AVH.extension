@@ -450,9 +450,56 @@ check("partial: and _t is used rather than a hardcoded English string",
       '_t(\n                "note_geometry_category_hidden"' in source)
 
 
+# --------------------------------------------------------------------------
+# _out_of_phase_reason: Future and Past are reasons, not a crash
+# --------------------------------------------------------------------------
+
+# On 9 Dec 2026 a Generic Model in ELG_DB11 was reported "no specific cause"
+# after GetPhaseStatusPresentation raised "status is invalid for
+# presentation query". Revit answers that for Future and Past, the two
+# statuses that mean the element is not in the view's phase at all, which
+# was the cause all along.
+
+class FakePhaseStatus(object):
+    def __init__(self, name):
+        self.name = name
+
+    def __repr__(self):
+        return self.name
+
+
+PHASE_STATUSES = dict(
+    (name, FakePhaseStatus(name))
+    for name in ("None", "Past", "Existing", "Demolished", "New",
+                 "Temporary", "Future"))
+mod.DB.ElementOnPhaseStatus = Namespace(**PHASE_STATUSES)
+
+future = safely(mod._out_of_phase_reason, PHASE_STATUSES["Future"])
+check("phase: Future is reported as a later phase",
+      isinstance(future, tuple) and u"later phase" in future[0]
+      and future[1] == "Phase Future", repr(future))
+past = safely(mod._out_of_phase_reason, PHASE_STATUSES["Past"])
+check("phase: Past is reported as demolished earlier",
+      isinstance(past, tuple) and u"earlier phase" in past[0]
+      and past[1] == "Phase Past", repr(past))
+for name in ("None", "Existing", "Demolished", "New", "Temporary"):
+    check("phase: {0} is left to the phase filter".format(name),
+          safely(mod._out_of_phase_reason, PHASE_STATUSES[name]) is None)
+
+# Wired in ahead of the filter query, which is the call that raised.
+body = source.split("def diagnose_invisibility(")[-1]
+check("phase: checked before GetPhaseStatusPresentation is asked",
+      0 <= body.find("_out_of_phase_reason(")
+      < body.find("GetPhaseStatusPresentation("))
+en_us = io.open(os.path.join(BUNDLE, "resources.ResourceDictionary.en_us.xaml"),
+                encoding="utf-8").read()
+check("phase: both strings are in the en_us resource file",
+      "reason_phase_future" in en_us and "reason_phase_past" in en_us)
+
+
 # ---------------------------------------------------------------------------
 
-failed = [entry for entry in results if not entry[1]]
+failed =[entry for entry in results if not entry[1]]
 for name, ok, detail in results:
     if not ok:
         print(u"FAIL  {0}{1}".format(

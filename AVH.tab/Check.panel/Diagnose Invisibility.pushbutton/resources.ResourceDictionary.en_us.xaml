@@ -16,6 +16,8 @@
     <sys:String x:Key="reason_workset_closed">Workset '{}' is closed (global setting)</sys:String>
     <sys:String x:Key="reason_workset_default_hidden">Workset '{}' is hidden by the model's default workset visibility setting</sys:String>
     <sys:String x:Key="reason_phase_filter">Hidden by phase filter (element phase status: '{}')</sys:String>
+    <sys:String x:Key="reason_phase_future">Element is created in a later phase than this view's phase</sys:String>
+    <sys:String x:Key="reason_phase_past">Element was demolished in an earlier phase than this view's phase</sys:String>
     <sys:String x:Key="reason_design_option">Element belongs to design option '{}', which differs from the option this view is displaying</sys:String>
     <sys:String x:Key="reason_category_hidden">Category '{}' is hidden in this view</sys:String>
     <sys:String x:Key="reason_subcategory_hidden">Subcategory '{}' of '{}' is hidden in this view (element may belong to it)</sys:String>
