@@ -1045,6 +1045,8 @@ AVH.extension/
     window.py   the Renumber window, WPF
   lib/avh_roomphase/
     model.py    which rooms can move, labels and areas, no Revit
+  lib/avh_paint/
+    model.py    painted materials, what can be cleaned, labels, no Revit
   lib/avh_typenames/
     model.py    name patterns, clashes within a family, no Revit
     window.py   the Rename Types window, WPF
@@ -1076,6 +1078,7 @@ AVH.extension/
       Point Cloud to Toposolid.pushbutton/
       Remove Level.pushbutton/
       Rooms to Phase.pushbutton/
+      Remove Paint by Material.pushbutton/
     Check.panel/
       Clash Detector.pushbutton/
       Diagnose Invisibility.pushbutton/
@@ -1197,6 +1200,7 @@ python test_openings_model.py
 python test_pipe_openings_harness.py
 python test_rooms_to_phase_harness.py
 python test_check_avh_harness.py
+python test_remove_paint_harness.py
 ```
 
 `test_against_real_exports.py` and `test_script_harness.py` read real
@@ -3166,6 +3170,65 @@ absent name (5), counting "unknown" as loaded (1), walking into
 Unverified in Revit: `make_unique_name` and `find_pyrevitcmd` as the
 loaded test (read from pyrevitlib 7.1 on this machine), and IronPython
 2.7's `compile` and `tokenize.generate_tokens` on this code.
+
+## Remove Paint by Material (2.64.0)
+
+Revit's Remove Paint works one face at a time and has no list of what is
+painted. The API has the pieces: `Document.IsPainted(id, face)`,
+`GetPaintedMaterial` and `RemovePaint`, all keyed by an element and a
+`Face` from its own geometry.
+
+### Finding the paint
+
+Every model element (`CategoryType.Model`, so tags and views are never
+asked) has its geometry walked with `ComputeReferences` on, and every
+face asked. A split face's regions (`Face.HasRegions`, `GetRegions`) are
+asked too, since each region carries its own paint; the count in the
+list is of painted faces and regions. Revit's help says loaded component
+families cannot be painted in a project except columns, and an instance
+that has its own geometry (after a join) can be; instance geometry from
+a `GeometryInstance` is still walked, and a face Revit will not answer
+for is skipped through `safe`, not raised. That is the cost of not
+guessing which family instances can carry paint. The scan runs under
+pyRevit's progress bar, cancellable; without one it just runs.
+
+### Writing
+
+Same shape as Rooms to Phase: one transaction, each element in a
+`SubTransaction`, the dry run the same code rolled back. Each element is
+cleaned of the chosen materials only (paint of other materials on the
+same element stays), regenerated, and **its faces read again**: a face
+still painted with a chosen material fails that element, which is
+rolled back alone. Without that, a `RemovePaint` Revit ignored would be
+counted as done.
+
+Left out and listed: elements in a group (whether a paint change on one
+instance is allowed, and what it does to the group, is not worth finding
+out on a real model; Edit Group and Remove Paint does it) and elements
+checked out by another user.
+
+### What the mutations proved
+
+`test_remove_paint_harness.py` runs the real script on a fake Revit
+whose `get_Geometry` hands out new face objects every call, whose split
+faces have regions painted separately, whose shared family faces are
+refused by `IsPainted`, and whose transactions roll paint back. Twelve
+mutations, each caught: commit status ignored, the dry run kept, no
+sub-transaction roll back (caught only by an element that passes the dry
+run and is refused part way in the real run), the read back skipped, the
+material filter dropped, split regions skipped, the guard not attached,
+warnings not deleted, the owner and group checks removed, not asked,
+and `IsPainted` asked without `safe`.
+
+### Unverified
+
+Not yet run in Revit. Tested against a fake only: `IsPainted`,
+`GetPaintedMaterial` and `RemovePaint` on faces from `get_Geometry` with
+`ComputeReferences`, `HasRegions` and `GetRegions` on a split face,
+`IsPainted` on faces from `GetInstanceGeometry` (expected refused or
+False), faces read again after `Regenerate` for the read back, and
+`forms.ProgressBar` during the scan. How long the scan takes on a large
+model is unmeasured.
 
 ## Working on this
 
