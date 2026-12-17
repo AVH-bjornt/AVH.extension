@@ -14,3 +14,13 @@ Claude outputs/
 
 # Workbooks the test suites write, regenerated on every run.
 test_output/
+
+# Revit's own backups: saving a family or model keeps the previous saves
+# as name.0001.rfa, name.0002.rfa and so on, and a central model keeps a
+# name_backup folder. Three marker backups were committed by mistake,
+# shipped to every machine, and removed on 2026-12-17.
+*.[0-9][0-9][0-9][0-9].rfa
+*.[0-9][0-9][0-9][0-9].rvt
+*.[0-9][0-9][0-9][0-9].rte
+*.[0-9][0-9][0-9][0-9].rft
+*_backup/
