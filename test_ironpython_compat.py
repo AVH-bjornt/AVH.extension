@@ -31,6 +31,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHIPPED = []
 TESTS = []
 for root, dirs, files in os.walk(HERE):
+    # Hidden folders are not the extension: .claude holds old worktrees,
+    # whole other checkouts that would fail or pass on their own code.
+    dirs[:] = [d for d in dirs if not d.startswith(".")]
     if "__pycache__" in root or "test_output" in root:
         continue
     for name in sorted(files):

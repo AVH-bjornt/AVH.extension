@@ -1196,7 +1196,22 @@ python test_clash_detector_harness.py
 python test_openings_model.py
 python test_pipe_openings_harness.py
 python test_rooms_to_phase_harness.py
+python test_check_avh_harness.py
 ```
+
+`test_against_real_exports.py` and `test_script_harness.py` read real
+schedule exports, which are client data and so not in the repository.
+They look in the folder named by the `AVH_FIXTURES` environment
+variable, then the cloud upload folder they were first attached in,
+then Documents, with or without the upload's 8-character prefix. A
+missing file prints `SKIPPED` and exits 0, so read the output, not just
+the exit code. On Björn's machine the four exports for
+`test_against_real_exports.py` are in Documents;
+`ELG_CC01_K.K01_C08.csv` for `test_script_harness.py` is not, so that
+harness skips there. Until 2.63.0 both pointed only at the upload folder
+and failed outright on any Windows machine, which also hid that the
+probe workbook was deleted while still open: Linux allows that, Windows
+does not.
 
 `test_edge_cases.py` and `test_script_harness.py` need **openpyxl**
 installed in the desktop Python you run them with: they load the written
@@ -3111,6 +3126,46 @@ disposing repositories (1).
 
 Unverified in Revit: `Repository.Discover`, `compare_branch_heads` on a
 clone made by `pyrevit extend ui`, and `update_repo` called directly.
+
+## Check AVH: what the desktop tests cannot see (2.63.0)
+
+Every suite here runs on CPython 3 against a mocked Revit. That leaves
+three ways for an update to break a button that no desktop test can
+catch, and Check AVH asks the running Revit about each:
+
+1. **Loaded.** pyRevit turns each button folder into a command class at
+   startup and silently leaves out one it rejects (a non-ASCII
+   `script.py`, a bad icon). The check names each folder the way
+   pyRevit does, `GenericUIComponent.make_unique_name`, and asks
+   `sessionmgr.find_pyrevitcmd` for it. A folder with no command is
+   FAIL. If pyRevit cannot be asked, the answer is "unknown" and the
+   result CHECK, never OK.
+2. **Compiles.** Every `script.py` and lib file goes through the real
+   IronPython's `compile`, from bytes so the coding line decides the
+   encoding. Nothing runs. `avh_*` packages are then imported; Samples
+   and Snippets are templates for other environments and only compiled.
+3. **Revit API names.** `DB.X` and `UI.X` uses and
+   `from Autodesk.Revit.DB import X` names are read with the tokenizer,
+   so comments and strings never count, and looked up with `hasattr` on
+   the real module. An absent name is CHECK, not FAIL, because some code
+   reaches for a newer API inside a `try` and falls back. Names reached
+   through an alias other than `DB`/`UI`, and submodules such as
+   `DB.Structure`, are not checked.
+
+It cannot see logic bugs, and OK only means the environment has not
+broken the button. Hidden folders are skipped, so old worktrees under
+`.claude/` are never reported as buttons.
+
+`test_check_avh_harness.py` (48 checks) runs discovery against this
+extension's real folders, then the real script against a mocked pyRevit
+with a DB built from every name the code uses. Mutations caught:
+ignoring "not loaded" (3), skipping the compile (2), never reporting an
+absent name (5), counting "unknown" as loaded (1), walking into
+`.claude` (2), an unescaped lib table cell (1).
+
+Unverified in Revit: `make_unique_name` and `find_pyrevitcmd` as the
+loaded test (read from pyrevitlib 7.1 on this machine), and IronPython
+2.7's `compile` and `tokenize.generate_tokens` on this code.
 
 ## Working on this
 

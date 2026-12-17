@@ -27,8 +27,41 @@ import types
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "AVH.tab", "Data.panel",
                       "ExportSchedule.pushbutton", "script.py")
-SOURCE_CSV = ("/root/.claude/uploads/0229f214-6cab-5076-81c9-61ec6de77d0f/"
-              "141c00f4-ELG_CC01_K.K01_C08.csv")
+# The real exports these tests read are client data, so they are not in
+# the repository. They are looked for, in order, in the folder named by
+# AVH_FIXTURES, the cloud session's upload folder they were first
+# attached in, and Documents. A file may carry the 8-character prefix
+# the upload gave it or not. Missing files skip the test, loudly.
+FIXTURE_DIRS = [d for d in (
+    os.environ.get("AVH_FIXTURES", ""),
+    "/root/.claude/uploads/0229f214-6cab-5076-81c9-61ec6de77d0f",
+    os.path.join(os.path.expanduser("~"), "Documents"),
+) if d]
+
+
+def find_fixture(name):
+    bare = name.split("-", 1)[1] if len(name) > 9 and name[8] == "-" \
+        else name
+    for folder in FIXTURE_DIRS:
+        for candidate in (name, bare):
+            path = os.path.join(folder, candidate)
+            if os.path.isfile(path):
+                return path
+    return None
+
+
+def skip_if_missing(names):
+    missing = [n for n in names if find_fixture(n) is None]
+    if missing:
+        print("SKIPPED: real export(s) not found: {0}".format(
+            ", ".join(missing)))
+        print("Looked in: {0}".format(" ; ".join(FIXTURE_DIRS)))
+        print("Set AVH_FIXTURES to the folder that holds them.")
+        sys.exit(0)
+
+
+skip_if_missing(["141c00f4-ELG_CC01_K.K01_C08.csv"])
+SOURCE_CSV = find_fixture("141c00f4-ELG_CC01_K.K01_C08.csv")
 
 results = []
 

@@ -9,7 +9,7 @@ library plus the Revit API, on pyRevit's IronPython engine. The one
 thing bundled is three.js, a JavaScript file the Clash Detector's viewer
 draws with (see `THIRD_PARTY.md`).
 
-**Version 2.62.0.** The authoritative number is `__version__` in
+**Version 2.63.0.** The authoritative number is `__version__` in
 `lib/avh_schedules/__init__.py`; this line is a copy and can drift.
 
 A dot after a button's name (as in pyRevit's own **Match ●**) means
@@ -661,6 +661,16 @@ If a button that moved to another panel does not show afterwards, or
 shows twice, restart Revit. If it says the copy was not installed from
 GitHub, run `Install_AVH_Extensions.bat` once.
 
+**Check AVH.** Checks that every AVH button still works in this Revit
+and pyRevit: that pyRevit loaded it onto the ribbon, that its code still
+compiles, and that every Revit API name it uses exists in this Revit.
+Click it after updating pyRevit or Revit, or when a button is missing or
+misbehaves. Never clicks another button and never changes the model.
+FAIL means a button is broken here; CHECK means it uses an API name this
+Revit lacks, which may be a deliberate fallback for older versions and
+is worth a look. A report is saved to Documents as
+`AVH Check <date>.txt`, ready to send to whoever maintains the extension.
+
 ## Version history
 
 | Version | Change | Outcome |
@@ -779,7 +789,8 @@ GitHub, run `Install_AVH_Extensions.bat` once.
 | 2.60.0 | Model panel: Rooms to Phase, selected rooms (or rooms ticked from one phase) replaced by new rooms in another phase at the same spot, with number, name and every editable value carried across; dry run first, a room with no walls round it in the target phase or a room already there stays as it was | Not yet run in Revit |
 | 2.61.0 | Model panel: Import Coordinates, an `AVH_Coordinate_Marker` at every point in a .csv or .txt of survey coordinates, hosted on the level below each; Icelandic or English headers read, X/Y and headerless files ask which column is which; every marker read back and the whole import rolled back on a millimetre's disagreement; points already marked skipped | Not yet run in Revit |
 | 2.61.1 | Diagnose Invisibility: an element in a later phase than the view, or demolished in an earlier one, is reported as such instead of raising "status is invalid for presentation query" and falling through to no specific cause | Not yet run in Revit |
-| 2.62.0 | Place at Coordinate and Import Coordinates reload `AVH_Coordinate_Marker` from the extension when the model already has it, so a changed marker family reaches models that got an older one; a refused reload (family owned by another user) is reported and the model's copy used | Not yet run in Revit; current |
+| 2.62.0 | Place at Coordinate and Import Coordinates reload `AVH_Coordinate_Marker` from the extension when the model already has it, so a changed marker family reaches models that got an older one; a refused reload (family owned by another user) is reported and the model's copy used | Not yet run in Revit |
+| 2.63.0 | Update panel: Check AVH, every button checked in the running Revit for being loaded by pyRevit, compiling under its IronPython, and using only Revit API names this Revit has; lib modules compiled and imported; report saved to Documents. Tests no longer fail on a machine without the cloud upload folder: the real exports are found in `AVH_FIXTURES` or Documents or the test is skipped, and the compatibility test no longer reads old worktrees under `.claude/` | Not yet run in Revit; current |
 
 ## Licence
 

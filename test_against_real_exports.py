@@ -18,9 +18,40 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 from avh_schedules import reader, writer  # noqa: E402
 from avh_schedules.writer import subtotal_columns  # noqa: E402
 
-UPLOADS = "/root/.claude/uploads/0229f214-6cab-5076-81c9-61ec6de77d0f"
 LOGO = os.path.join(HERE, "assets", "avh_logo.png")
 OUT_DIR = os.path.join(HERE, "test_output")
+
+# The real exports these tests read are client data, so they are not in
+# the repository. They are looked for, in order, in the folder named by
+# AVH_FIXTURES, the cloud session's upload folder they were first
+# attached in, and Documents. A file may carry the 8-character prefix
+# the upload gave it or not. Missing files skip the test, loudly.
+FIXTURE_DIRS = [d for d in (
+    os.environ.get("AVH_FIXTURES", ""),
+    "/root/.claude/uploads/0229f214-6cab-5076-81c9-61ec6de77d0f",
+    os.path.join(os.path.expanduser("~"), "Documents"),
+) if d]
+
+
+def find_fixture(name):
+    bare = name.split("-", 1)[1] if len(name) > 9 and name[8] == "-" \
+        else name
+    for folder in FIXTURE_DIRS:
+        for candidate in (name, bare):
+            path = os.path.join(folder, candidate)
+            if os.path.isfile(path):
+                return path
+    return None
+
+
+def skip_if_missing(names):
+    missing = [n for n in names if find_fixture(n) is None]
+    if missing:
+        print("SKIPPED: real export(s) not found: {0}".format(
+            ", ".join(missing)))
+        print("Looked in: {0}".format(" ; ".join(FIXTURE_DIRS)))
+        print("Set AVH_FIXTURES to the folder that holds them.")
+        sys.exit(0)
 
 CASES = [
     {
@@ -67,9 +98,10 @@ def run():
     if not os.path.isdir(OUT_DIR):
         os.makedirs(OUT_DIR)
 
+    skip_if_missing([case["file"] for case in CASES])
     failures = []
     for case in CASES:
-        path = os.path.join(UPLOADS, case["file"])
+        path = find_fixture(case["file"])
         with open(path, "r", encoding="utf-8-sig") as handle:
             text = handle.read()
 
@@ -155,9 +187,11 @@ def run():
         probe_path = os.path.join(OUT_DIR, "_stripe_probe.xlsx")
         writer.write_workbook(table, probe_path, logo_path=LOGO)
         import zipfile as _zip
-        _x = _zip.ZipFile(probe_path)
-        _sheet = _x.read("xl/worksheets/sheet1.xml").decode("utf-8")
-        _styles = _x.read("xl/styles.xml").decode("utf-8")
+        # Closed before the probe is removed: Windows will not delete a
+        # file that is still open.
+        with _zip.ZipFile(probe_path) as _x:
+            _sheet = _x.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            _styles = _x.read("xl/styles.xml").decode("utf-8")
         _fills = re.findall(r"<fill>.*?</fill>", _styles, re.S)
         # Scope to cellXfs: cellStyleXfs holds an <xf> too, and counting
         # both shifts every index by one. Same trap as the border

@@ -11,3 +11,6 @@ __pycache__/
 # Anything tracked here is cloned onto every colleague's machine by
 # pyRevit Update, so this is not cosmetic.
 Claude outputs/
+
+# Workbooks the test suites write, regenerated on every run.
+test_output/
