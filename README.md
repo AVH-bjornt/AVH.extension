@@ -178,6 +178,21 @@ a name another view of the same type already has. Sheets are renamed by
 name; their numbers are left alone. Names can be swapped among the
 chosen. If Revit refuses any rename, nothing is renamed.
 
+**Renumber Details.** Changes the Detail Number of many placed views at
+once, in the same kind of window as Rename Views. Choose the views
+first: select viewports on a sheet, or views or sheets in the Project
+Browser (a sheet means every view placed on it), or run with nothing
+selected and tick placed views in a list (with the sheet collection
+dropdown when the model has collections). The window shows each view
+with its sheet, its current number and a field to edit, under a prefix
+and suffix shared by all of them. Number the fields from 1, 01, 101 or A
+with **Start again on each sheet** ticked to give every sheet its own
+1, 2, 3. Each new number shows as you type, in red if it is empty or
+another view on the same sheet has or would get it. Numbers can trade
+places on a sheet (1 and 2 become 2 and 1). If Revit refuses any
+number, nothing is changed. Viewports with a read only number, or
+checked out by someone else, are left out and listed.
+
 **Align Views** (under **Align**). Lines up views on different sheets. Select a
 viewport on a sheet (or pick a placed view from a list if nothing is
 selected), then tick the views to line up with it. Each ticked viewport
@@ -803,7 +818,8 @@ is worth a look. A report is saved to Documents as
 | 2.61.1 | Diagnose Invisibility: an element in a later phase than the view, or demolished in an earlier one, is reported as such instead of raising "status is invalid for presentation query" and falling through to no specific cause | Not yet run in Revit |
 | 2.62.0 | Place at Coordinate and Import Coordinates reload `AVH_Coordinate_Marker` from the extension when the model already has it, so a changed marker family reaches models that got an older one; a refused reload (family owned by another user) is reported and the model's copy used | Not yet run in Revit |
 | 2.63.0 | Update panel: Check AVH, every button checked in the running Revit for being loaded by pyRevit, compiling under its IronPython, and using only Revit API names this Revit has; lib modules compiled and imported; report saved to Documents. Tests no longer fail on a machine without the cloud upload folder: the real exports are found in `AVH_FIXTURES` or Documents or the test is skipped, and the compatibility test no longer reads old worktrees under `.claude/` | Not yet run in Revit |
-| 2.64.0 | Model panel: Remove Paint by Material, every painted face in the model read (split face regions included), painted materials listed with face and element counts, and the paint of the ticked ones removed from every face; dry run first, each element read back, elements in a group or checked out by someone else left out and listed | Not yet run in Revit; current |
+| 2.64.0 | Model panel: Remove Paint by Material, every painted face in the model read (split face regions included), painted materials listed with face and element counts, and the paint of the ticked ones removed from every face; dry run first, each element read back, elements in a group or checked out by someone else left out and listed | Not yet run in Revit |
+| 2.65.0 | Views panel: Renumber Details, the Detail Number of chosen viewports, views or sheets changed in a Rename Views style window, each sheet optionally numbered from 1 on its own, clashes on a sheet shown before writing, numbers swapped through temporary values; the Rename Views window takes a title, headings and a restart-per-group tick box for it | Not yet run in Revit; current |
 
 ## Licence
 

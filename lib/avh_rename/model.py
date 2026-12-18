@@ -118,6 +118,32 @@ def numbers(count, start):
     return None
 
 
+def numbers_in_groups(groups, start):
+    """Like `numbers`, but counting starts again from `start` each time
+    the group changes: one value per entry of `groups`, or None.
+
+    Renumber Details uses it so each sheet's details run 1, 2, 3 on
+    their own. Rows of one group need not be next to each other; each
+    group keeps its own count.
+    """
+    groups = list(groups)
+    sizes = {}
+    for group in groups:
+        sizes[group] = sizes.get(group, 0) + 1
+    runs = {}
+    for group, size in sizes.items():
+        values = numbers(size, start)
+        if values is None:
+            return None
+        runs[group] = values
+    used = dict((group, 0) for group in sizes)
+    result = []
+    for group in groups:
+        result.append(runs[group][used[group]])
+        used[group] += 1
+    return result
+
+
 def unichr_(code):
     try:
         return unichr(code)          # noqa: F821  Python 2

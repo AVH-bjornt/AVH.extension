@@ -1040,6 +1040,8 @@ AVH.extension/
   lib/avh_worksets/
     model.py    what moves, picker labels and the tally, no Revit
     links.py    which link workset is the datum one, what stays open, no Revit
+  lib/avh_detailnum/
+    model.py    Detail Number clashes per sheet, natural order, no Revit
   lib/avh_renumber/
     model.py    running numbers, order and what changes, no Revit
     window.py   the Renumber window, WPF
@@ -1063,6 +1065,7 @@ AVH.extension/
         Batch Sheets.pushbutton/
         Rename Views.pushbutton/
         Batch Dependents.pushbutton/
+      Renumber Details.pushbutton/   a big button of its own
       Align.pulldown/          a big button of its own
         Align Views.pushbutton/
         Align Titles.pushbutton/
@@ -2841,6 +2844,91 @@ picks selected, `DeleteWarning` in the preprocessor,
 `SpecTypeId.Boolean.YesNo`, `GetBoxCenter()`, `Parameter.HasValue`, and
 the window's order ComboBox and "only empty" CheckBox (the rest of the window is built like Batch Dependents', which
 has run).
+
+## Renumber Details (2.65.0)
+
+Björn asked for a button to change many detail numbers at once: choose
+the views, then a window like Rename Views. Renumber (Data panel) could
+already reach a viewport's Detail Number, but only one sheet at a time,
+by a parameter picker, and it fails on swaps (its Known limit). This is
+the Rename Views window and its prefix / field / suffix split, pointed
+at `VIEWPORT_DETAIL_NUMBER` instead of `View.Name`.
+
+### Which views
+
+The selection, read three ways: a viewport is itself, a view is its
+viewport, a sheet is every viewport on it. So selecting sheets in the
+Project Browser renumbers whole sheets. With nothing selected, the
+placed-view picker shared with the Align buttons (`avh_viewports.
+picker`), with its sheet collection dropdown. A selected view that is
+not placed contributes nothing; if nothing placed is selected the
+picker opens instead.
+
+Rows are ordered by sheet number then current Detail Number, both in
+natural order (2 before 10, A2 before A10), so the window opens in the
+order the numbers already run.
+
+### Clashes are per sheet
+
+Revit refuses two viewports on one sheet with the same Detail Number
+and does not care across sheets. `avh_detailnum.model.plan` groups rows
+by sheet; a row is red when another chosen row on its sheet would get
+the same number, or a viewport on that sheet that was not chosen
+already has it. The only other refusal checked is an empty number.
+View-name characters (`:` and so on) are allowed: Rename Views'
+`FORBIDDEN` is for names, and nothing says Revit forbids them in a
+Detail Number. If it does, its refusal rolls the run back.
+
+### Numbering per sheet
+
+The window gained an optional `groups` list (one key per row) for this
+button. With it, a "Start again on each sheet" tick box shows, ticked,
+and Number counts each sheet's rows from the start value on their own
+(`avh_rename.model.numbers_in_groups`). Unticked it counts straight
+through, as Rename Views does. Rename Views passes no groups and its
+window is unchanged, apart from the status line, which now says "would
+change" instead of "would be renamed" since the text is shared.
+
+### Writing
+
+One transaction, two passes: every changing viewport gets a temporary
+number `AVH<token>-<i>`, then its new one, so 1 and 2 can trade places.
+Every `Set` is checked for False and read back with `AsString`; Revit
+raising, refusing or reading back different rolls everything back and
+the dialog names the view. A commit that comes back other than
+Committed is reported, not claimed. The failure preprocessor is Renumber's:
+warnings listed under the report, errors roll back.
+
+Left out and listed: viewports whose Detail Number parameter is missing
+or read only, and viewports checked out by another user.
+
+### What the mutations proved
+
+`test_renumber_details_harness.py` runs the real script on a fake Revit
+that raises when a Detail Number another viewport on the same sheet
+holds is set. Twelve mutations, each caught: no temporary pass, `Set`
+returning False ignored, no read back, commit status ignored, no roll
+back on a raise, unchosen numbers not passed as taken, unchanged
+numbers written, sheet selection and view selection ignored, the read
+only and checked out checks removed, and groups not passed to the
+window.
+
+### Icon
+
+A white sheet with a navy border and title strip, two navy detail
+bubbles numbered 1 and 2, and a green two-way arrow between them for
+the swap. Drawn in code, checked at 96, 32 and 16 px on both ribbon
+greys; as a big button it shows at 32.
+
+### Unverified
+
+Not yet run in Revit. Unconfirmed: the window's restart tick box
+(`Visibility` set from code, `IsChecked` read), its title and button
+text set after loading the XAML, `VIEWPORT_DETAIL_NUMBER` `Set` and
+`AsString` on a viewport, whether Revit raises or returns False on a
+duplicate number mid-transaction (both are handled), and whether it
+treats "a" and "A" as the same number. Restart Revit after updating to
+see the new button.
 
 ## Rename Types (2.56.0)
 
