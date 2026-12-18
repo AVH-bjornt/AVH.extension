@@ -7,6 +7,12 @@ Revit and WPF only, so nothing here runs outside Revit and the test
 harness puts a stand in for this module. Everything it decides comes
 from `evaluate`, which the script passes in and the harness does test.
 
+Renumber Details uses the same window for viewport Detail Numbers: it
+passes its own title, headings and button text, and `groups` (the sheet
+of each row), which shows a "Start again on each sheet" tick box so the
+Number button counts each sheet's rows from the start on their own.
+Without `groups` the box stays hidden and the window is Rename Views'.
+
 Unverified until run in Revit: building rows in code on a pyRevit
 `forms.WPFWindow` loaded from a XAML string, and wiring `TextChanged`
 and `Click` to Python methods with `+=`. Both are common in pyRevit
@@ -59,6 +65,9 @@ XAML = u"""
       <TextBox x:Name="number_box" Width="60" Padding="3" Text="01"/>
       <Button x:Name="number_button" Content="Number" Margin="6,0,0,0"
               Padding="10,2"/>
+      <CheckBox x:Name="restart_box" Content="Start again on each sheet"
+                IsChecked="True" Margin="12,0,0,0"
+                VerticalAlignment="Center" Visibility="Collapsed"/>
       <Button x:Name="reset_button" Content="Put fields back"
               Margin="16,0,0,0" Padding="10,2"/>
     </StackPanel>
@@ -81,6 +90,9 @@ XAML = u"""
 """
 
 HEADINGS = (u"", u"Current name", u"Field", u"New name")
+TITLE = u"Rename Views and Sheets"
+ACTION = u"Rename"
+WORD = u"name"
 WIDTHS = ((0, GridUnitType.Auto), (1, GridUnitType.Star),
           (1, GridUnitType.Star), (1.4, GridUnitType.Star))
 
@@ -88,9 +100,15 @@ WIDTHS = ((0, GridUnitType.Auto), (1, GridUnitType.Star),
 class RenameWindow(forms.WPFWindow):
     """`labels`: the kind of each item ("Sheet A-101", "Floor Plan").
     `olds`: current names. `fields`: the starting field of each.
-    `evaluate(prefix, suffix, fields)` returns model rows."""
+    `evaluate(prefix, suffix, fields)` returns model rows.
 
-    def __init__(self, labels, olds, prefix, suffix, fields, evaluate):
+    Optional: `title`, `headings` (four), `action` (the button), `word`
+    (what is being changed, for the status line) and `groups` (one key
+    per row: shows the restart tick box)."""
+
+    def __init__(self, labels, olds, prefix, suffix, fields, evaluate,
+                 title=TITLE, headings=HEADINGS, action=ACTION, word=WORD,
+                 groups=None):
         forms.WPFWindow.__init__(self, XAML, literal_string=True)
         self.olds = list(olds)
         self.start_fields = list(fields)
@@ -98,6 +116,14 @@ class RenameWindow(forms.WPFWindow):
         self.result = None
         self.field_boxes = []
         self.new_blocks = []
+        self.headings = tuple(headings)
+        self.word = word
+        self.groups = list(groups) if groups is not None else None
+        self.Title = title
+        self.rename_button.Content = action
+        if self.groups is not None:
+            from System.Windows import Visibility
+            self.restart_box.Visibility = Visibility.Visible
         self._build(labels)
         self.prefix_box.Text = prefix
         self.suffix_box.Text = suffix
@@ -136,7 +162,7 @@ class RenameWindow(forms.WPFWindow):
             row = RowDefinition()
             row.Height = GridLength(1, GridUnitType.Auto)
             grid.RowDefinitions.Add(row)
-        for column, heading in enumerate(HEADINGS):
+        for column, heading in enumerate(self.headings):
             self._cell(grid, 0, column, self._text(heading, bold=True))
         for index, old in enumerate(self.olds):
             row = index + 1
@@ -178,11 +204,12 @@ class RenameWindow(forms.WPFWindow):
                     changing += 1
         if problems:
             self.status_text.Text = (
-                u"{0} name(s) cannot be used, shown in red.".format(problems))
+                u"{0} {1}(s) cannot be used, shown in red.".format(
+                    problems, self.word))
         elif not changing:
-            self.status_text.Text = u"No name would change."
+            self.status_text.Text = u"No {0} would change.".format(self.word)
         else:
-            self.status_text.Text = u"{0} of {1} would be renamed.".format(
+            self.status_text.Text = u"{0} of {1} would change.".format(
                 changing, len(rows))
         self.rename_button.IsEnabled = bool(changing) and not problems
 
@@ -193,8 +220,11 @@ class RenameWindow(forms.WPFWindow):
 
     def on_number(self, sender, args):
         from avh_rename import model
-        values = model.numbers(len(self.field_boxes),
-                               to_text(self.number_box.Text))
+        start = to_text(self.number_box.Text)
+        if self.groups is not None and self.restart_box.IsChecked:
+            values = model.numbers_in_groups(self.groups, start)
+        else:
+            values = model.numbers(len(self.field_boxes), start)
         if values is None:
             self.status_text.Text = (u"Number from a number such as 1, 01 "
                                      u"or 101, or a single letter.")
@@ -218,8 +248,10 @@ class RenameWindow(forms.WPFWindow):
         self.Close()
 
 
-def ask(labels, olds, prefix, suffix, fields, evaluate):
-    """(prefix, suffix, fields) as left when Rename was pressed, or None."""
-    window = RenameWindow(labels, olds, prefix, suffix, fields, evaluate)
+def ask(labels, olds, prefix, suffix, fields, evaluate, **options):
+    """(prefix, suffix, fields) as left when Rename was pressed, or None.
+    `options` go to RenameWindow: title, headings, action, word, groups."""
+    window = RenameWindow(labels, olds, prefix, suffix, fields, evaluate,
+                          **options)
     window.ShowDialog()
     return window.result
